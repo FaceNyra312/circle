@@ -17,7 +17,7 @@ from aiogram.types import (
 from app.config import settings
 from app.db import SessionLocal
 from app.models import Raffle, User
-from app.service import channels_of, parse_start, qualify_referral, raffle_closed, upsert_user
+from app.service import OWNER_ID, channels_of, parse_start, qualify_referral, raffle_closed, upsert_user
 from app.tg import subscribed_all
 
 log = logging.getLogger(__name__)
@@ -111,11 +111,15 @@ def build_dispatcher() -> Dispatcher:
             channels = gate_channels(db)
         finally:
             db.close()
-        if not channels:
-            await message.answer(
-                "Розыгрыш ещё не открыт. Можно зайти в приложение.",
-                reply_markup=app_kb(user.pending_start or start_arg),
+        if message.from_user.id == OWNER_ID or not channels:
+            text = (
+                "Админка открыта. Создайте розыгрыш в приложении."
+                if message.from_user.id == OWNER_ID and not channels
+                else "Розыгрыш ещё не открыт. Можно зайти в приложение."
+                if not channels
+                else "Откройте розыгрыш."
             )
+            await message.answer(text, reply_markup=app_kb(user.pending_start or start_arg))
             return
         if user.gate_ok and await channels_ok(user.id, channels):
             await message.answer("Подписка уже есть. Откройте розыгрыш.", reply_markup=app_kb(user.pending_start or start_arg))

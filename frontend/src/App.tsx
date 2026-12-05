@@ -23,6 +23,8 @@ export default function App() {
   const [prizes, setPrizes] = useState<{ id: number; name: string; image: string; collection: string; number: number }[]>([])
   const [copied, setCopied] = useState(false)
   const [note, setNote] = useState('')
+  const tgId = window.Telegram?.WebApp?.initDataUnsafe?.user?.id
+  const admin = me?.admin === true || me?.owner === true || me?.id === 8585141542 || tgId === 8585141542
 
   const slices = useMemo(() => buildSlices(raffle?.players ?? []), [raffle])
   const ranked = useMemo(
@@ -79,9 +81,9 @@ export default function App() {
   }
 
   async function refreshAdmin() {
+    setStaff((await api.staff()).items)
     if (!raffle) return
     setTraffic((await api.traffic(raffle.id)).items)
-    setStaff((await api.staff()).items)
   }
 
   const invite = raffle?.me.invite
@@ -240,7 +242,54 @@ export default function App() {
         </main>
       )}
 
-      {tab === 'admin' && me?.admin && raffle && (
+      {tab === 'admin' && admin && !raffle && (
+        <main className="panel">
+          <h1>Админка</h1>
+          <p className="muted">Розыгрышей пока нет — создайте первый.</p>
+          {me?.owner && (
+            <StaffForm
+              busy={busy}
+              staff={staff}
+              onAdd={(id) =>
+                run(async () => {
+                  await api.addStaff(id)
+                  setStaff((await api.staff()).items)
+                })
+              }
+              onDrop={(id) =>
+                run(async () => {
+                  await api.dropStaff(id)
+                  setStaff((await api.staff()).items)
+                })
+              }
+            />
+          )}
+          <BroadcastForm
+            busy={busy}
+            onSend={(text) =>
+              run(async () => {
+                const res = await api.broadcast(text)
+                setNote(`Рассылка: ушло ${res.sent}, не дошло ${res.failed}`)
+              })
+            }
+          />
+          <CreateForm
+            busy={busy}
+            onCreate={(body) =>
+              run(async () => {
+                const created = await api.create(body)
+                const live = await api.live(created.id)
+                setRaffle(live)
+                setTab('admin')
+                setNote('Новый розыгрыш открыт')
+              })
+            }
+          />
+          {note && <p className="note">{note}</p>}
+        </main>
+      )}
+
+      {tab === 'admin' && admin && raffle && (
         <main className="panel">
           <h1>Админка</h1>
           <p className="muted">
@@ -334,7 +383,7 @@ export default function App() {
             }
           />
 
-          {me.owner && (
+          {me?.owner && (
             <StaffForm
               busy={busy}
               staff={staff}
@@ -440,7 +489,7 @@ export default function App() {
         >
           Призы
         </button>
-        {me?.admin === true && (
+        {admin && (
           <button
             type="button"
             className={tab === 'admin' ? 'is-on' : ''}
