@@ -17,7 +17,7 @@ from aiogram.types import (
 from app.config import settings
 from app.db import SessionLocal
 from app.models import Raffle, User
-from app.service import channels_of, parse_start, qualify_referral, upsert_user
+from app.service import channels_of, parse_start, qualify_referral, raffle_closed, upsert_user
 from app.tg import subscribed_all
 
 log = logging.getLogger(__name__)
@@ -31,9 +31,9 @@ def live_raffle(db) -> Raffle | None:
 
 def gate_channels(db) -> list[dict]:
     raffle = live_raffle(db)
-    if raffle is None:
+    if raffle is None or raffle_closed(raffle):
         return []
-    return channels_of(raffle)
+    return [ch for ch in channels_of(raffle) if ch.get("chat") or ch.get("url")]
 
 
 def gate_kb(channels: list[dict]) -> InlineKeyboardMarkup:
@@ -111,6 +111,12 @@ def build_dispatcher() -> Dispatcher:
             channels = gate_channels(db)
         finally:
             db.close()
+        if not channels:
+            await message.answer(
+                "Розыгрыш ещё не открыт. Можно зайти в приложение.",
+                reply_markup=app_kb(user.pending_start or start_arg),
+            )
+            return
         if user.gate_ok and await channels_ok(user.id, channels):
             await message.answer("Подписка уже есть. Откройте розыгрыш.", reply_markup=app_kb(user.pending_start or start_arg))
             return
@@ -127,7 +133,7 @@ def build_dispatcher() -> Dispatcher:
             start = user.pending_start if user else ""
         finally:
             db.close()
-        if not await channels_ok(query.from_user.id, channels):
+        if channels and not await channels_ok(query.from_user.id, channels):
             await query.answer("Подписка не найдена", show_alert=True)
             return
         db = SessionLocal()
