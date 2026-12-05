@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import os
 import time
+import logging
 from datetime import datetime
 from pathlib import Path
 from typing import Annotated
@@ -79,6 +80,7 @@ Db = Annotated[Session, Depends(get_db)]
 
 @app.on_event("startup")
 async def startup() -> None:
+    logging.basicConfig(level=logging.INFO)
     Base.metadata.create_all(engine)
     migrate()
     db = SessionLocal()
@@ -88,6 +90,7 @@ async def startup() -> None:
         db.close()
     from app.bot import start_bot_task
 
+    logging.getLogger("app.bot").info("bot task: %s", "on" if settings.bot_enabled else "off")
     start_bot_task()
 
 

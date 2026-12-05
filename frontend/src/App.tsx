@@ -42,7 +42,7 @@ export default function App() {
   }
 
   useEffect(() => {
-    boot().catch((e: Error) => setErr(e.message))
+    boot().catch((e: Error) => setErr(e.message === 'Invalid initData' ? 'Откройте розыгрыш в Telegram' : e.message))
   }, [])
 
   useEffect(() => {

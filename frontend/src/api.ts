@@ -85,6 +85,7 @@ async function req<T>(path: string, init?: RequestInit): Promise<T> {
   const data = await res.json().catch(() => ({}))
   if (!res.ok) {
     const detail = (data as { detail?: string }).detail
+    if (res.status === 401) throw new Error('Откройте розыгрыш в Telegram')
     throw new Error(typeof detail === 'string' ? detail : 'Ошибка запроса')
   }
   return data as T
